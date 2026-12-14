@@ -3,7 +3,35 @@ import env from '../../config/env.js';
 import logger from '../../utils/logger.js';
 import { withRetry } from '../../utils/retry.js';
 
-export const hasOpenAIConfig = () => Boolean(env.openaiApiKey);
+export const hasOpenAIConfig = () => Boolean(env.geminiApiKey || env.openaiApiKey);
+
+const createAiClient = () => {
+  const apiKey = env.geminiApiKey || env.openaiApiKey;
+  const isGemini =
+    Boolean(env.geminiApiKey) ||
+    apiKey.startsWith('AIza') ||
+    (env.openaiModel || '').toLowerCase().startsWith('gemini');
+
+  if (isGemini) {
+    const model =
+      env.geminiModel ||
+      ((env.openaiModel || '').toLowerCase().startsWith('gemini')
+        ? env.openaiModel
+        : 'gemini-2.5-flash');
+    return {
+      client: new OpenAI({
+        apiKey,
+        baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+      }),
+      model,
+    };
+  }
+
+  return {
+    client: new OpenAI({ apiKey }),
+    model: env.openaiModel || 'gpt-4o-mini',
+  };
+};
 
 const notFoundField = () => ({
   value: 'Not publicly found',
@@ -406,7 +434,7 @@ export const analyzeCompanyEvidence = async ({
     };
   }
 
-  const client = new OpenAI({ apiKey: env.openaiApiKey });
+  const { client, model } = createAiClient();
   const evidenceContext = buildEvidenceContext(sources);
 
   const userPrompt = `Research Target:
@@ -422,7 +450,7 @@ ${evidenceContext}`;
     const completion = await withRetry(
       () =>
         client.chat.completions.create({
-          model: env.openaiModel || 'gpt-4o-mini',
+          model,
           temperature: 0.15,
           response_format: { type: 'json_object' },
           messages: [

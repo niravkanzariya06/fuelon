@@ -25,6 +25,8 @@ const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  geminiModel: process.env.GEMINI_MODEL || '',
   tavilyApiKey: process.env.TAVILY_API_KEY || '',
   serpApiKey: process.env.SERPAPI_API_KEY || '',
   whatsappAccessToken: process.env.WHATSAPP_ACCESS_TOKEN || '',

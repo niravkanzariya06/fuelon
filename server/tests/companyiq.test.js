@@ -46,6 +46,7 @@ before(async () => {
   env.tavilyApiKey = '';
   env.serpApiKey = '';
   env.openaiApiKey = '';
+  env.geminiApiKey = '';
   const testUri = process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/companyiq_test';
   await mongoose.connect(testUri);
   await mongoose.connection.db.dropDatabase();
