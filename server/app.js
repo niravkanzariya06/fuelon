@@ -15,19 +15,33 @@ import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
 
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const normalized = origin.replace(/\/+$/, '');
+    if (env.allowedOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
 // Security & HTTP middleware
 app.use(helmet());
-app.use(
-  cors({
-    origin: env.clientUrl,
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+
 app.use(
   express.json({
     limit: '1mb',
     verify: (req, _res, buf) => {
-      if (req.originalUrl.startsWith('/api/whatsapp/webhook')) {
+      if (
+        req.originalUrl.startsWith('/api/whatsapp/webhook') ||
+        req.originalUrl.startsWith('/whatsapp/webhook')
+      ) {
         req.rawBody = buf;
       }
     },
@@ -38,6 +52,14 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 if (env.nodeEnv !== 'test') {
   app.use(morgan('dev'));
 }
+
+// Normalize API requests if client base URL omitted the /api suffix
+app.use((req, _res, next) => {
+  if (/^\/(auth|research|companies|export|whatsapp|dashboard|health)(\/|$)/.test(req.url)) {
+    req.url = `/api${req.url}`;
+  }
+  next();
+});
 
 // Baseline API rate limiter
 const apiLimiter = rateLimit({

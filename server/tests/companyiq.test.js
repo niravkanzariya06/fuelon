@@ -42,10 +42,11 @@ before(async () => {
   if (!env.jwtSecret) {
     env.jwtSecret = 'test_jwt_secret_key_for_companyiq_suite';
   }
-  const testUri = (env.mongodbUri || 'mongodb://127.0.0.1:27017/companyiq').replace(
-    /\/[^/?]+(\?|$)/,
-    '/companyiq_test$1'
-  );
+  // Keep automated test suite deterministic & offline without burning live API quota
+  env.tavilyApiKey = '';
+  env.serpApiKey = '';
+  env.openaiApiKey = '';
+  const testUri = process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/companyiq_test';
   await mongoose.connect(testUri);
   await mongoose.connection.db.dropDatabase();
 
@@ -379,5 +380,36 @@ describe('CompanyIQ End-to-End & Agent Verification Suite', () => {
     );
     assert.equal(verifyChallenge.status, 200);
     assert.equal(verifyChallenge.text, 'challenge_ok');
+  });
+
+  it('17. Allows Vercel origin in CORS preflight and normalizes paths missing /api prefix', async () => {
+    const serverRoot = baseUrl.replace(/\/api$/, '');
+    const preflight = await fetch(`${serverRoot}/auth/register`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://fuelon-nu.vercel.app',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'Content-Type,Authorization',
+      },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(
+      preflight.headers.get('access-control-allow-origin'),
+      'https://fuelon-nu.vercel.app'
+    );
+
+    const loginNoApiPrefix = await fetch(`${serverRoot}/auth/login`, {
+      method: 'POST',
+      headers: {
+        Origin: 'https://fuelon-nu.vercel.app',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email: 'analyst@companyiq.test', password: 'password123' }),
+    });
+    assert.equal(loginNoApiPrefix.status, 200);
+    assert.equal(
+      loginNoApiPrefix.headers.get('access-control-allow-origin'),
+      'https://fuelon-nu.vercel.app'
+    );
   });
 });
